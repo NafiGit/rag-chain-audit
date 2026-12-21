@@ -1,0 +1,70 @@
+{
+  "_note": "DEMO DATA. All facts, names and scores are invented to illustrate the failure mode. This is not a benchmark and not output of a real retriever.",
+  "k": 3,
+  "questions": [
+    {
+      "id": "tower_river",
+      "question": "Which river runs through the birthplace of the architect who designed the Halvard Tower?",
+      "gold_ids": ["tw_design", "tw_architect", "tw_town"],
+      "candidates": [
+        {"id": "tw_design", "score": 0.92, "text": "The Halvard Tower was designed by the architect Ione Marsk and completed in 1974.", "entities": ["Halvard Tower", "Ione Marsk"]},
+        {"id": "tw_height", "score": 0.88, "text": "The Halvard Tower is 212 metres tall and has 48 floors.", "entities": ["Halvard Tower"]},
+        {"id": "tw_visit", "score": 0.84, "text": "Visiting the Halvard Tower: the observation deck opens at 9am.", "entities": ["Halvard Tower"]},
+        {"id": "tw_river_len", "score": 0.58, "text": "The Orrin River is about 300 km long and rises in the northern hills.", "entities": ["Orrin River"]},
+        {"id": "tw_architect", "score": 0.41, "text": "Ione Marsk was born in Teller Bay and trained in the capital.", "entities": ["Ione Marsk", "Teller Bay"]},
+        {"id": "tw_town", "score": 0.33, "text": "Teller Bay is a port town at the mouth of the Orrin River.", "entities": ["Teller Bay", "Orrin River"]},
+        {"id": "tw_noise", "score": 0.20, "text": "Skyscraper elevators must pass annual safety checks.", "entities": []}
+      ]
+    },
+    {
+      "id": "sensor_country",
+      "question": "In which country is the parent company of the maker of the Pellix sensor headquartered?",
+      "gold_ids": ["pl_maker", "pl_parent", "pl_hq"],
+      "candidates": [
+        {"id": "pl_maker", "score": 0.90, "text": "The Pellix sensor is manufactured by Quandry Optics.", "entities": ["Pellix sensor", "Quandry Optics"]},
+        {"id": "pl_review", "score": 0.86, "text": "Review: the Pellix sensor performs well in low light.", "entities": ["Pellix sensor"]},
+        {"id": "pl_sheet", "score": 0.83, "text": "Pellix sensor datasheet: 12 MP, 1.4 micron pixels.", "entities": ["Pellix sensor"]},
+        {"id": "pl_price", "score": 0.79, "text": "The Pellix sensor list price fell in spring.", "entities": ["Pellix sensor"]},
+        {"id": "pl_parent", "score": 0.47, "text": "Quandry Optics was acquired by the Norvane Group in 2011.", "entities": ["Quandry Optics", "Norvane Group"]},
+        {"id": "pl_hq", "score": 0.36, "text": "The Norvane Group is headquartered in Brevik, Norland.", "entities": ["Norvane Group", "Brevik", "Norland"]},
+        {"id": "pl_noise", "score": 0.15, "text": "Image sensors convert photons to electrical charge.", "entities": []}
+      ]
+    },
+    {
+      "id": "marathon_language",
+      "question": "What language is spoken in the capital of the country that hosts the Karst Marathon?",
+      "gold_ids": ["km_host", "km_country", "km_capital", "km_language"],
+      "candidates": [
+        {"id": "km_host", "score": 0.91, "text": "The Karst Marathon is held every October in Velmark.", "entities": ["Karst Marathon", "Velmark"]},
+        {"id": "km_route", "score": 0.87, "text": "The Karst Marathon route climbs 400 metres through limestone gorges.", "entities": ["Karst Marathon"]},
+        {"id": "km_record", "score": 0.82, "text": "The Karst Marathon course record stands at 2:09.", "entities": ["Karst Marathon"]},
+        {"id": "km_country", "score": 0.52, "text": "Velmark is a small republic whose capital is Dorran.", "entities": ["Velmark", "Dorran"]},
+        {"id": "km_capital", "score": 0.38, "text": "Dorran is built on a plateau and is home to 400,000 people.", "entities": ["Dorran"]},
+        {"id": "km_language", "score": 0.30, "text": "Residents of Dorran mostly speak Old Dorrani.", "entities": ["Dorran", "Old Dorrani"]}
+      ]
+    },
+    {
+      "id": "kettle_founder",
+      "question": "Who founded the company that makes the Ostrel kettle?",
+      "gold_ids": ["ok_maker", "ok_founder"],
+      "candidates": [
+        {"id": "ok_maker", "score": 0.93, "text": "The Ostrel kettle is made by Ostrel Home.", "entities": ["Ostrel kettle", "Ostrel Home"]},
+        {"id": "ok_founder", "score": 0.81, "text": "Ostrel Home was founded by Mara Venn in 1998.", "entities": ["Ostrel Home", "Mara Venn"]},
+        {"id": "ok_review", "score": 0.74, "text": "The Ostrel kettle boils one litre in two minutes.", "entities": ["Ostrel kettle"]},
+        {"id": "ok_noise", "score": 0.22, "text": "Descaling a kettle extends its life.", "entities": []}
+      ]
+    },
+    {
+      "id": "suite_instrument",
+      "question": "Which instrument did the composer of the Lumen Suite play?",
+      "gold_ids": ["ls_composer", "ls_instrument"],
+      "candidates": [
+        {"id": "ls_composer", "score": 0.90, "text": "The Lumen Suite was composed by Teodor Ashe.", "entities": ["Lumen Suite", "Teodor Ashe"]},
+        {"id": "ls_premiere", "score": 0.85, "text": "The Lumen Suite premiered in Harrow Hall.", "entities": ["Lumen Suite", "Harrow Hall"]},
+        {"id": "ls_recording", "score": 0.80, "text": "A 1990 recording of the Lumen Suite is out of print.", "entities": ["Lumen Suite"]},
+        {"id": "ls_instrument", "score": 0.40, "text": "He spent his whole career as a cellist with the Marlow Quartet, and never learned the piano.", "entities": []},
+        {"id": "ls_noise", "score": 0.18, "text": "Suites are collections of short movements.", "entities": []}
+      ]
+    }
+  ]
+}
