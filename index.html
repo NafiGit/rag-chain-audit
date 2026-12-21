@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rag-chain-audit explorer</title>
+<style>
+  :root { --bg:#0e0f12; --panel:#16181d; --line:#2a2d35; --text:#e6e3da; --dim:#8d9099;
+          --gold:#e0b04a; --gold-dim:#8a6d2b; --ok:#6fc78b; --bad:#e07a6f; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:28px 20px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; color:var(--gold); letter-spacing:.2px; }
+  .sub { color:var(--dim); margin:0 0 20px; }
+  .demo-tag { display:inline-block; border:1px solid var(--gold-dim); color:var(--gold); border-radius:4px;
+              padding:1px 8px; font-size:12px; margin-left:8px; vertical-align:middle; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:18px; }
+  textarea { width:100%; height:210px; background:#0b0c0f; color:var(--text); border:1px solid var(--line);
+             border-radius:6px; padding:10px; font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace; resize:vertical; }
+  textarea:focus, button:focus-visible, input:focus-visible { outline:2px solid var(--gold); outline-offset:1px; }
+  .controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px 24px; margin:14px 0; }
+  .controls label { display:block; font-size:13px; color:var(--dim); }
+  .controls output { color:var(--gold); font-weight:600; float:right; }
+  input[type=range] { width:100%; accent-color:var(--gold); }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  button { background:var(--gold); color:#1a1405; border:0; border-radius:6px; padding:8px 18px; font-weight:700; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--gold); border:1px solid var(--gold-dim); font-weight:500; }
+  button:hover { filter:brightness(1.1); }
+  #error { color:var(--bad); margin-top:10px; white-space:pre-wrap; display:none; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+  .stat { border:1px solid var(--line); border-radius:6px; padding:10px 12px; background:#111317; }
+  .stat .lbl { font-size:12px; color:var(--dim); }
+  .stat .val { font-size:20px; font-weight:700; }
+  .stat .val small { font-size:13px; color:var(--dim); font-weight:400; }
+  .delta-pos { color:var(--ok); } .delta-neg { color:var(--bad); } .delta-zero { color:var(--dim); }
+  .q { margin-top:18px; }
+  .q h2 { font-size:16px; margin:0 0 2px; color:var(--gold); }
+  .q .qtext { color:var(--dim); margin:0 0 10px; }
+  .cols { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:760px) { .cols { grid-template-columns:1fr; } }
+  .col h3 { font-size:13px; margin:0 0 8px; text-transform:uppercase; letter-spacing:.8px; color:var(--dim);
+            display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .badge { font-size:12px; border-radius:10px; padding:1px 9px; text-transform:none; letter-spacing:0; font-weight:600; }
+  .badge.yes { background:#1d3326; color:var(--ok); border:1px solid #2f5a40; }
+  .badge.no { background:#38201d; color:var(--bad); border:1px solid #63342e; }
+  .badge.na { background:#22242a; color:var(--dim); border:1px solid var(--line); }
+  .p { border:1px solid var(--line); border-left:3px solid var(--line); border-radius:6px; padding:8px 10px; margin-bottom:8px; background:#111317; }
+  .p.gold { border-left-color:var(--ok); }
+  .p.rescued { border-color:var(--gold); border-left-color:var(--gold); background:#1e1a0f; box-shadow:0 0 0 1px var(--gold-dim) inset; }
+  .p .head { display:flex; justify-content:space-between; gap:8px; font-size:13px; }
+  .p .id { font-weight:600; font-family:ui-monospace,Menlo,Consolas,monospace; }
+  .p .meta { color:var(--dim); font-size:12px; }
+  .p .txt { margin:3px 0 4px; font-size:13.5px; }
+  .tag { display:inline-block; font-size:11px; border:1px solid var(--line); border-radius:3px; padding:0 5px; margin:0 4px 2px 0; color:var(--dim); }
+  .tag.bridge { border-color:var(--gold-dim); color:var(--gold); }
+  .pill { font-size:11px; padding:0 6px; border-radius:3px; margin-left:6px; }
+  .pill.g { background:#1d3326; color:var(--ok); } .pill.r { background:var(--gold); color:#1a1405; font-weight:700; }
+  .note { color:var(--dim); font-size:12.5px; margin-top:6px; }
+  .warn { color:var(--bad); font-size:12.5px; }
+  code { background:#0b0c0f; padding:1px 5px; border-radius:3px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>rag-chain-audit explorer <span class="demo-tag">demo data loaded</span></h1>
+  <p class="sub">Compare plain top-k with a graph-linked set selection on your own retrieval logs. Runs entirely in this page; nothing is uploaded. The preloaded questions are invented demo data.</p>
+
+  <section class="panel">
+    <textarea id="input" spellcheck="false" aria-label="Retrieval log JSON"></textarea>
+    <div class="controls">
+      <div><label for="k">k (passages kept) <output id="kOut"></output></label>
+        <input id="k" type="range" min="1" max="10" step="1" value="3"></div>
+      <div><label for="lw">link weight <output id="lwOut"></output></label>
+        <input id="lw" type="range" min="0" max="2" step="0.05" value="0.7"></div>
+      <div><label for="cw">coverage weight <output id="cwOut"></output></label>
+        <input id="cw" type="range" min="0" max="2" step="0.05" value="0.3"></div>
+    </div>
+    <div class="row">
+      <button id="run" type="button">Run</button>
+      <button id="reset" class="ghost" type="button">Reload demo data</button>
+      <span class="note">Link and coverage at 0 reproduces plain top-k. Input: a <code>{"k":..,"questions":[..]}</code> object, a list of questions, or JSONL.</span>
+    </div>
+    <div id="error" role="alert"></div>
+  </section>
+
+  <section id="aggregate" class="panel" hidden></section>
+  <section id="results"></section>
+</main>
+
+<script id="sample-data" type="application/json">{
+ "_note": "DEMO DATA. All facts, names and scores are invented to illustrate the failure mode. This is not a benchmark and not output of a real retriever.",
+ "k": 3,
+ "questions": [
+  {
+   "id": "tower_river",
+   "question": "Which river runs through the birthplace of the architect who designed the Halvard Tower?",
+   "gold_ids": [
+    "tw_design",
+    "tw_architect",
+    "tw_town"
+   ],
+   "candidates": [
+    {
+     "id": "tw_design",
+     "score": 0.92,
+     "text": "The Halvard Tower was designed by the architect Ione Marsk and completed in 1974.",
+     "entities": [
+      "Halvard Tower",
+      "Ione Marsk"
+     ]
+    },
+    {
+     "id": "tw_height",
+     "score": 0.88,
+     "text": "The Halvard Tower is 212 metres tall and has 48 floors.",
+     "entities": [
+      "Halvard Tower"
+     ]
+    },
+    {
+     "id": "tw_visit",
+     "score": 0.84,
+     "text": "Visiting the Halvard Tower: the observation deck opens at 9am.",
+     "entities": [
+      "Halvard Tower"
+     ]
+    },
+    {
+     "id": "tw_river_len",
+     "score": 0.58,
+     "text": "The Orrin River is about 300 km long and rises in the northern hills.",
+     "entities": [
+      "Orrin River"
+     ]
+    },
+    {
+     "id": "tw_architect",
+     "score": 0.41,
+     "text": "Ione Marsk was born in Teller Bay and trained in the capital.",
+     "entities": [
+      "Ione Marsk",
+      "Teller Bay"
+     ]
+    },
+    {
+     "id": "tw_town",
+     "score": 0.33,
+     "text": "Teller Bay is a port town at the mouth of the Orrin River.",
+     "entities": [
+      "Teller Bay",
+      "Orrin River"
+     ]
+    },
+    {
+     "id": "tw_noise",
+     "score": 0.2,
+     "text": "Skyscraper elevators must pass annual safety checks.",
+     "entities": []
+    }
+   ]
+  },
+  {
+   "id": "sensor_country",
+   "question": "In which country is the parent company of the maker of the Pellix sensor headquartered?",
+   "gold_ids": [
+    "pl_maker",
+    "pl_parent",
+    "pl_hq"
+   ],
+   "candidates": [
+    {
+     "id": "pl_maker",
+     "score": 0.9,
+     "text": "The Pellix sensor is manufactured by Quandry Optics.",
+     "entities": [
+      "Pellix sensor",
+      "Quandry Optics"
+     ]
+    },
+    {
+     "id": "pl_review",
+     "score": 0.86,
+     "text": "Review: the Pellix sensor performs well in low light.",
+     "entities": [
+      "Pellix sensor"
+     ]
+    },
+    {
+     "id": "pl_sheet",
+     "score": 0.83,
+     "text": "Pellix sensor datasheet: 12 MP, 1.4 micron pixels.",
+     "entities": [
+      "Pellix sensor"
+     ]
+    },
+    {
+     "id": "pl_price",
+     "score": 0.79,
+     "text": "The Pellix sensor list price fell in spring.",
+     "entities": [
+      "Pellix sensor"
+     ]
+    },
+    {
+     "id": "pl_parent",
+     "score": 0.47,
+     "text": "Quandry Optics was acquired by the Norvane Group in 2011.",
+     "entities": [
+      "Quandry Optics",
+      "Norvane Group"
+     ]
+    },
+    {
+     "id": "pl_hq",
+     "score": 0.36,
+     "text": "The Norvane Group is headquartered in Brevik, Norland.",
+     "entities": [
+      "Norvane Group",
+      "Brevik",
+      "Norland"
+     ]
+    },
+    {
+     "id": "pl_noise",
+     "score": 0.15,
+     "text": "Image sensors convert photons to electrical charge.",
+     "entities": []
+    }
+   ]
+  },
+  {
+   "id": "marathon_language",
+   "question": "What language is spoken in the capital of the country that hosts the Karst Marathon?",
+   "gold_ids": [
+    "km_host",
+    "km_country",
+    "km_capital",
+    "km_language"
+   ],
+   "candidates": [
+    {
+     "id": "km_host",
+     "score": 0.91,
+     "text": "The Karst Marathon is held every October in Velmark.",
+     "entities": [
+      "Karst Marathon",
+      "Velmark"
+     ]
+    },
+    {
+     "id": "km_route",
+     "score": 0.87,
+     "text": "The Karst Marathon route climbs 400 metres through limestone gorges.",
+     "entities": [
+      "Karst Marathon"
+     ]
+    },
+    {
+     "id": "km_record",
+     "score": 0.82,
+     "text": "The Karst Marathon course record stands at 2:09.",
+     "entities": [
+      "Karst Marathon"
+     ]
+    },
+    {
+     "id": "km_country",
+     "score": 0.52,
+     "text": "Velmark is a small republic whose capital is Dorran.",
+     "entities": [
+      "Velmark",
+      "Dorran"
+     ]
+    },
+    {
+     "id": "km_capital",
+     "score": 0.38,
+     "text": "Dorran is built on a plateau and is home to 400,000 people.",
+     "entities": [
+      "Dorran"
+     ]
+    },
+    {
+     "id": "km_language",
+     "score": 0.3,
+     "text": "Residents of Dorran mostly speak Old Dorrani.",
+     "entities": [
+      "Dorran",
+      "Old Dorrani"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kettle_founder",
+   "question": "Who founded the company that makes the Ostrel kettle?",
+   "gold_ids": [
+    "ok_maker",
+    "ok_founder"
+   ],
+   "candidates": [
+    {
+     "id": "ok_maker",
+     "score": 0.93,
+     "text": "The Ostrel kettle is made by Ostrel Home.",
+     "entities": [
+      "Ostrel kettle",
+      "Ostrel Home"
+     ]
+    },
+    {
+     "id": "ok_founder",
+     "score": 0.81,
+     "text": "Ostrel Home was founded by Mara Venn in 1998.",
+     "entities": [
+      "Ostrel Home",
+      "Mara Venn"
+     ]
+    },
+    {
+     "id": "ok_review",
+     "score": 0.74,
+     "text": "The Ostrel kettle boils one litre in two minutes.",
+     "entities": [
+      "Ostrel kettle"
+     ]
+    },
+    {
+     "id": "ok_noise",
+     "score": 0.22,
+     "text": "Descaling a kettle extends its life.",
+     "entities": []
+    }
+   ]
+  },
+  {
+   "id": "suite_instrument",
+   "question": "Which instrument did the composer of the Lumen Suite play?",
+   "gold_ids": [
+    "ls_composer",
+    "ls_instrument"
+   ],
+   "candidates": [
+    {
+     "id": "ls_composer",
+     "score": 0.9,
+     "text": "The Lumen Suite was composed by Teodor Ashe.",
+     "entities": [
+      "Lumen Suite",
+      "Teodor Ashe"
+     ]
+    },
+    {
+     "id": "ls_premiere",
+     "score": 0.85,
+     "text": "The Lumen Suite premiered in Harrow Hall.",
+     "entities": [
+      "Lumen Suite",
+      "Harrow Hall"
+     ]
+    },
+    {
+     "id": "ls_recording",
+     "score": 0.8,
+     "text": "A 1990 recording of the Lumen Suite is out of print.",
+     "entities": [
+      "Lumen Suite"
+     ]
+    },
+    {
+     "id": "ls_instrument",
+     "score": 0.4,
+     "text": "He spent his whole career as a cellist with the Marlow Quartet, and never learned the piano.",
+     "entities": []
+    },
+    {
+     "id": "ls_noise",
+     "score": 0.18,
+     "text": "Suites are collections of short movements.",
+     "entities": []
+    }
+   ]
+  }
+ ]
+}</script>
+<script>
+"use strict";
+/* JS port of rag_chain_audit.py. Keep both in step; the Python tests check the
+   embedded sample, and the README documents the selection rule. */
+var STOP = new Set(("the a an and or of in on at to for from by with as is are was were be been " +
+  "which what who whom whose when where why how that this these those it its " +
+  "do does did has have had than then there their they he she his her not no " +
+  "into about over under after before also can could would should").split(" "));
+
+function InputError(msg) { this.message = msg; }
+
+function tokens(text) {
+  var out = new Set(), m = String(text).toLowerCase().match(/[a-z0-9]+/g) || [];
+  m.forEach(function (t) { if (t.length > 2 && !STOP.has(t)) out.add(t); });
+  return out;
+}
+function clean(e) { return e.toLowerCase().split(/\s+/).filter(Boolean).join(" "); }
+function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+function namedIn(ent, qLower) {
+  return new RegExp("(?<![\\p{L}\\p{N}_])" + escRe(ent) + "(?![\\p{L}\\p{N}_])", "u").test(qLower);
+}
+
+function parseText(text) {
+  text = text.trim();
+  if (!text) throw new InputError("input is empty");
+  var data, fileK = null;
+  try { data = JSON.parse(text); }
+  catch (e) {
+    data = [];
+    text.split(/\r?\n/).forEach(function (line, i) {
+      line = line.trim(); if (!line) return;
+      try { data.push(JSON.parse(line)); }
+      catch (e2) { throw new InputError("not valid JSON (" + e.message + ") and not valid JSONL (line " + (i + 1) + " failed to parse)"); }
+    });
+  }
+  if (data && typeof data === "object" && !Array.isArray(data)) {
+    if ("questions" in data) { fileK = data.k; data = data.questions; }
+    else if ("candidates" in data) data = [data];
+    else throw new InputError('top-level object needs a "questions" list');
+  }
+  if (!Array.isArray(data)) throw new InputError("expected an object with a questions list, or a list of questions");
+  if (!data.length) throw new InputError("no questions in input");
+  if (fileK !== null && fileK !== undefined) fileK = checkK(fileK, 'top-level "k"'); else fileK = null;
+  return { fileK: fileK, raw: data };
+}
+function checkK(v, where) {
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 1) throw new InputError(where + " must be a positive integer, got " + JSON.stringify(v));
+  return v;
+}
+function isObj(x) { return x !== null && typeof x === "object" && !Array.isArray(x); }
+
+function normalizeQuestion(raw, i) {
+  if (!isObj(raw)) throw new InputError("questions[" + i + "] must be an object");
+  var qid = ("id" in raw) ? raw.id : "q" + (i + 1);
+  if (typeof qid !== "string" && typeof qid !== "number") throw new InputError("questions[" + i + "].id must be a string or integer");
+  qid = String(qid);
+  var where = "question '" + qid + "'";
+  var question = raw.question === undefined ? "" : raw.question;
+  if (typeof question !== "string") throw new InputError(where + ': "question" must be a string');
+  var gold = raw.gold_ids == null ? [] : raw.gold_ids;
+  if (!Array.isArray(gold)) throw new InputError(where + ': "gold_ids" must be a list');
+  gold = Array.from(new Set(gold.map(String)));
+  if (!Array.isArray(raw.candidates) || !raw.candidates.length) throw new InputError(where + ': "candidates" must be a non-empty list');
+  var warnings = [], byId = new Map();
+  raw.candidates.forEach(function (c, j) {
+    var cw = where + ", candidates[" + j + "]";
+    if (!isObj(c)) throw new InputError(cw + " must be an object");
+    if (c.id === undefined || c.id === null || typeof c.id === "boolean" || typeof c.id === "object")
+      throw new InputError(cw + ' needs an "id" (string or integer)');
+    var cid = String(c.id);
+    if (typeof c.score !== "number" || !isFinite(c.score)) throw new InputError(cw + " (id '" + cid + "') needs a finite numeric \"score\"");
+    var ents = c.entities == null ? [] : c.entities;
+    if (!Array.isArray(ents) || !ents.every(function (e) { return typeof e === "string"; }))
+      throw new InputError(cw + " (id '" + cid + "'): \"entities\" must be a list of strings");
+    var text = c.text === undefined ? "" : c.text;
+    if (typeof text !== "string") throw new InputError(cw + " (id '" + cid + "'): \"text\" must be a string");
+    if (byId.has(cid)) {
+      var prev = byId.get(cid);
+      warnings.push("duplicate candidate id '" + cid + "': kept highest score, merged entities");
+      if (c.score > prev.score) { prev.score = c.score; prev.text = text || prev.text; }
+      prev.entities = Array.from(new Set(prev.entities.concat(ents)));
+    } else byId.set(cid, { id: cid, text: text, score: c.score, entities: Array.from(new Set(ents)) });
+  });
+  var k = null;
+  if (raw.k !== undefined && raw.k !== null) k = checkK(raw.k, where + ': "k"');
+  return { id: qid, question: question, gold: gold, candidates: Array.from(byId.values()), warnings: warnings, k: k };
+}
+
+function cmpKey(a, b) {
+  for (var i = 0; i < a.length; i++) { if (a[i] < b[i]) return -1; if (a[i] > b[i]) return 1; }
+  return 0;
+}
+function baselineSelect(cands, k) {
+  return cands.slice().sort(function (a, b) { return cmpKey([-a.score, a.id], [-b.score, b.id]); })
+    .slice(0, k).map(function (c) { return c.id; });
+}
+
+function setSelect(question, cands, k, lw, cw) {
+  var qLower = question.toLowerCase(), qTerms = tokens(question);
+  var scores = cands.map(function (c) { return c.score; });
+  var lo = Math.min.apply(null, scores), hi = Math.max.apply(null, scores);
+  var info = new Map();
+  cands.forEach(function (c) {
+    var ents = new Set(c.entities.filter(function (e) { return e.trim(); }).map(clean));
+    var items = new Set(ents);
+    tokens(c.text).forEach(function (t) { if (qTerms.has(t)) items.add(t); });
+    info.set(c.id, { c: c, ents: ents, items: items, rel: hi === lo ? 1 : (c.score - lo) / (hi - lo) });
+  });
+  var remaining = cands.slice(), selected = [], trace = [], selEnts = new Set(), covered = new Set();
+  while (remaining.length && selected.length < k) {
+    var best = null;
+    remaining.forEach(function (c) {
+      var d = info.get(c.id), bridge = [];
+      d.ents.forEach(function (e) { if (selEnts.has(e) && !namedIn(e, qLower)) bridge.push(e); });
+      bridge.sort();
+      var link = bridge.length ? 1 : 0, fresh = 0;
+      d.items.forEach(function (t) { if (!covered.has(t)) fresh++; });
+      var cov = d.items.size ? fresh / d.items.size : 0;
+      var gain = d.rel + lw * link + cw * cov;
+      var key = [-Math.round(gain * 1e12) / 1e12, -c.score, c.id];
+      if (!best || cmpKey(key, best.key) < 0) best = { key: key, c: c, d: d, bridge: bridge, link: link, cov: cov, gain: gain };
+    });
+    remaining.splice(remaining.indexOf(best.c), 1);
+    selected.push(best.c.id);
+    best.d.ents.forEach(function (e) { selEnts.add(e); });
+    best.d.items.forEach(function (t) { covered.add(t); });
+    trace.push({ id: best.c.id, link: best.link, coverage: best.cov, gain: best.gain, bridge_entities: best.bridge });
+  }
+  return { ids: selected, trace: trace };
+}
+
+function chainStats(ids, gold) {
+  if (!gold.length) return { found: [], complete: null, recall: null };
+  var s = new Set(ids), found = gold.filter(function (g) { return s.has(g); });
+  return { found: found, complete: found.length === gold.length, recall: found.length / gold.length };
+}
+
+function auditAll(text, kOverride, lw, cw) {
+  var p = parseText(text);
+  var qs = p.raw.map(normalizeQuestion), seen = new Set();
+  qs.forEach(function (q) { if (seen.has(q.id)) throw new InputError("duplicate question id '" + q.id + "'"); seen.add(q.id); });
+  var results = qs.map(function (q) {
+    var kReq = kOverride || q.k || p.fileK || 5, kEff = Math.min(kReq, q.candidates.length);
+    var baseIds = baselineSelect(q.candidates, kEff), sel = setSelect(q.question, q.candidates, kEff, lw, cw);
+    var pool = new Set(q.candidates.map(function (c) { return c.id; }));
+    return {
+      q: q, k: kEff, baseIds: baseIds, selIds: sel.ids, trace: sel.trace,
+      base: chainStats(baseIds, q.gold), set: chainStats(sel.ids, q.gold),
+      rescued: q.gold.filter(function (g) { return sel.ids.indexOf(g) >= 0 && baseIds.indexOf(g) < 0; }),
+      lost: q.gold.filter(function (g) { return baseIds.indexOf(g) >= 0 && sel.ids.indexOf(g) < 0; }),
+      missing: q.gold.filter(function (g) { return !pool.has(g); })
+    };
+  });
+  return results;
+}
+
+/* ---------- rendering (DOM nodes + textContent only, so pasted text can't inject HTML) ---------- */
+function el(tag, cls, text) {
+  var n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+function pct(x) { return (x * 100).toFixed(1) + "%"; }
+function signed(x) { return (x >= 0 ? "+" : "") + x.toFixed(1); }
+
+function badge(stats, nGold) {
+  if (stats.complete === null) return el("span", "badge na", "no gold labels");
+  return el("span", "badge " + (stats.complete ? "yes" : "no"),
+    (stats.complete ? "chain complete " : "chain broken ") + stats.found.length + "/" + nGold);
+}
+
+function passageNode(c, r, isSet) {
+  var gold = r.q.gold.indexOf(c.id) >= 0, rescued = isSet && r.rescued.indexOf(c.id) >= 0;
+  var n = el("div", "p" + (gold ? " gold" : "") + (rescued ? " rescued" : ""));
+  var head = el("div", "head"), left = el("span");
+  left.appendChild(el("span", "id", c.id));
+  if (gold) left.appendChild(el("span", "pill g", "gold"));
+  if (rescued) left.appendChild(el("span", "pill r", "rescued"));
+  head.appendChild(left); head.appendChild(el("span", "meta", "score " + c.score.toFixed(2)));
+  n.appendChild(head);
+  if (c.text) n.appendChild(el("div", "txt", c.text));
+  var bridge = [];
+  if (isSet) { r.trace.forEach(function (t) { if (t.id === c.id) bridge = t.bridge_entities; }); }
+  var tags = el("div");
+  c.entities.forEach(function (e) { tags.appendChild(el("span", "tag" + (bridge.indexOf(clean(e)) >= 0 ? " bridge" : ""), e)); });
+  n.appendChild(tags);
+  if (bridge.length) n.appendChild(el("div", "meta", "linked via bridge entity: " + bridge.join(", ")));
+  return n;
+}
+
+function render(results) {
+  var res = document.getElementById("results"); res.textContent = "";
+  var lab = results.filter(function (r) { return r.q.gold.length; });
+  var agg = document.getElementById("aggregate"); agg.textContent = "";
+  agg.hidden = false;
+  function stat(label, a, b, deltaPts) {
+    var s = el("div", "stat"); s.appendChild(el("div", "lbl", label));
+    var v = el("div", "val", a + " \u2192 " + b);
+    if (deltaPts !== null) {
+      var d = el("small", deltaPts > 0 ? "delta-pos" : deltaPts < 0 ? "delta-neg" : "delta-zero", "  " + signed(deltaPts) + " points");
+      v.appendChild(d);
+    }
+    s.appendChild(v); return s;
+  }
+  var grid = el("div", "stats");
+  if (!lab.length) {
+    agg.appendChild(el("div", "note", results.length + " question(s), none with gold_ids: nothing to score. Passages are still shown below."));
+  } else {
+    var mean = function (f) { return lab.reduce(function (a, r) { return a + f(r); }, 0) / lab.length; };
+    var bc = mean(function (r) { return r.base.complete ? 1 : 0; }), sc = mean(function (r) { return r.set.complete ? 1 : 0; });
+    var br = mean(function (r) { return r.base.recall; }), sr = mean(function (r) { return r.set.recall; });
+    grid.appendChild(stat("chain completion (baseline \u2192 set)", pct(bc), pct(sc), (sc - bc) * 100));
+    grid.appendChild(stat("mean gold recall@k", pct(br), pct(sr), (sr - br) * 100));
+    var resc = lab.reduce(function (a, r) { return a + r.rescued.length; }, 0), lost = lab.reduce(function (a, r) { return a + r.lost.length; }, 0);
+    grid.appendChild(stat("gold rescued / lost", String(resc), String(lost), null));
+    grid.appendChild(stat("labelled questions", String(lab.length), "of " + results.length, null));
+    agg.appendChild(grid);
+  }
+  results.forEach(function (r) {
+    var box = el("div", "panel q");
+    box.appendChild(el("h2", "", r.q.id + "  (k=" + r.k + ")"));
+    if (r.q.question) box.appendChild(el("p", "qtext", r.q.question));
+    var cols = el("div", "cols");
+    var byId = {}; r.q.candidates.forEach(function (c) { byId[c.id] = c; });
+    [["Top-k by score", r.baseIds, r.base, false], ["Set selection", r.selIds, r.set, true]].forEach(function (spec) {
+      var col = el("div", "col"), h = el("h3"); h.appendChild(el("span", "", spec[0])); h.appendChild(badge(spec[2], r.q.gold.length));
+      col.appendChild(h);
+      spec[1].forEach(function (id) { col.appendChild(passageNode(byId[id], r, spec[3])); });
+      cols.appendChild(col);
+    });
+    box.appendChild(cols);
+    if (r.rescued.length) box.appendChild(el("div", "note", "Rescued: " + r.rescued.join(", ")));
+    if (r.lost.length) box.appendChild(el("div", "warn", "Lost vs baseline: " + r.lost.join(", ")));
+    if (r.missing.length) box.appendChild(el("div", "warn", "Gold not in candidate pool (unreachable): " + r.missing.join(", ")));
+    r.q.warnings.forEach(function (w) { box.appendChild(el("div", "warn", w)); });
+    res.appendChild(box);
+  });
+}
+
+var $ = function (id) { return document.getElementById(id); };
+function syncLabels() { $("kOut").textContent = $("k").value; $("lwOut").textContent = (+$("lw").value).toFixed(2); $("cwOut").textContent = (+$("cw").value).toFixed(2); }
+function run() {
+  syncLabels();
+  var err = $("error"); err.style.display = "none";
+  try { render(auditAll($("input").value, +$("k").value, +$("lw").value, +$("cw").value)); }
+  catch (e) {
+    if (!(e instanceof InputError)) throw e;
+    err.textContent = "error: " + e.message; err.style.display = "block";
+    $("results").textContent = ""; $("aggregate").hidden = true;
+  }
+}
+function loadSample() {
+  var sample = JSON.parse($("sample-data").textContent);
+  $("input").value = JSON.stringify(sample, null, 2);
+  if (sample.k) $("k").value = sample.k;
+  run();
+}
+["k", "lw", "cw"].forEach(function (id) { $(id).addEventListener("input", run); });
+$("run").addEventListener("click", run);
+$("reset").addEventListener("click", loadSample);
+loadSample();
+</script>
+</body>
+</html>
